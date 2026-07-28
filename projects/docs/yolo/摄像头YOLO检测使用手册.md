@@ -321,6 +321,9 @@ cd /root/camera_demo
 
 # 连接 HDMI 显示器后实时显示画面（按 ESC 退出）
 ./camera_demo yolo11n.rknn coco_80_labels_list.txt 0 1
+
+# 优化版（多线程+跳帧，显示更流畅 ~30 FPS）
+./camera_optimized yolo11n-int8.rknn coco_80_labels_list.txt 0 1
 ```
 
 ***
@@ -391,7 +394,8 @@ scp root@200.200.200.149:/root/camera_demo/detect_*.jpg ./results/
 | 模型      | 精度   | 输入尺寸    | 总耗时     | NPU 推理 | 后处理    | FPS  |
 | ------- | ---- | ------- | ------- | ------ | ------ | ---- |
 | YOLO11n | FP16 | 640x640 | \~120ms | \~85ms | \~5ms  | \~8  |
-| YOLO11n | INT8 | 640x640 | \~57ms  | \~42ms | \~10ms | \~15 |
+| YOLO11n | INT8 (基础版) | 640x640 | \~57ms | \~42ms | \~10ms | \~14 |
+| YOLO11n | INT8 (优化版, 多线程+跳帧) | 640x640 | 显示:~33ms, 推理:~67ms | \~42ms | \~10ms | 显示:~30, 推理:~15 |
 
 > **实测环境**：RK3576 开发板，USB 摄像头 640x480，MIPI 屏幕显示，rknn-toolkit2 v2.3.2
 
@@ -414,6 +418,44 @@ scp root@200.200.200.149:/root/camera_demo/detect_*.jpg ./results/
 | FP16 初始    | 7.6  | Ultralytics 直接导出，Python 推理          |
 | INT8 首次    | 10.9 | rknn-toolkit2 量化，C++ 推理             |
 | sigmoid 优化 | 14.8 | 后处理 sigmoid 计算从 672,000 次降到 8,400 次 |
+| 多线程+跳帧优化 | 显示:30, 推理:15 | 3 线程流水线 + 每 2 帧推理一次 |
+
+### 5.4 多线程流水线架构（优化版）
+
+优化版程序 (`camera_optimized.cpp`) 采用 **3 线程流水线 + 跳帧策略**，实现 **显示帧率 ~30 FPS**：
+
+```
+主线程 (Display): 画面显示 + FPS 统计
+    │
+    ├─ Thread 1 (Capture): 摄像头读取
+    │   循环: cap >> frame → 放入共享缓冲区
+    │
+    ├─ Thread 2 (Inference): 预处理 + NPU 推理 + 后处理 + 绘制
+    │   循环: 读取缓冲区 → preprocess → rknn_run → postprocess → draw → 输出缓冲区
+    │   跳帧: 每 2 帧推理一次，跳过的帧复用上一次检测结果
+    │
+    └─ Main Thread (Display): 画面显示
+        循环: 读取输出缓冲区 → imshow → FPS 统计
+```
+
+**跳帧策略**：
+
+```
+帧序号:  1   2   3   4   5   6  ...
+推理:    ✓   ✗   ✓   ✗   ✓   ✗  ...
+显示:    ✓   ✓   ✓   ✓   ✓   ✓  ...
+```
+
+- **推理线程**每 2 帧执行一次完整推理（约 67ms/次，~15 FPS）
+- **显示线程**每帧都刷新画面（约 33ms/帧，~30 FPS）
+- 跳过的帧复用上一次的检测框绘制结果，画面流畅度翻倍
+
+**性能对比**：
+
+| 方案 | 推理 FPS | 显示 FPS | 适用场景 |
+|-----|---------|---------|---------|
+| 基础版（单线程） | ~14 | ~14 | 追求低延迟 |
+| 优化版（多线程+跳帧） | ~15 | ~30 | 追求画面流畅 |
 
 ***
 
@@ -493,8 +535,10 @@ v4l2-ctl -d /dev/video0 --list-formats
 
 ```
 /root/camera_demo/
-├── camera_demo              # 主程序（已编译）
-├── camera.cpp               # 源代码（含 INT8/FP16 自适应 + 优化后处理）
+├── camera_demo              # 主程序（基础版，已编译）
+├── camera.cpp               # 源代码（基础版，含 INT8/FP16 自适应 + 优化后处理）
+├── camera_optimized         # 主程序（优化版，多线程+跳帧，已编译）
+├── camera_optimized.cpp     # 源代码（优化版，3 线程流水线架构）
 ├── yolo11n.rknn             # YOLO11n RKNN 模型（FP16, 13MB）
 ├── yolo11n-int8.rknn        # YOLO11n RKNN 模型（INT8, 11MB）
 ├── coco_80_labels_list.txt  # COCO 80 类标签
@@ -524,6 +568,15 @@ g++ -O2 -I. $(pkg-config --cflags opencv4) \
     camera.cpp postprocess.cc \
     -o camera_demo \
     $(pkg-config --libs opencv4) \
+    -lrknnrt -lpthread
+```
+
+**优化版编译**：
+
+```bash
+cd /root/camera_demo
+g++ -O2 -I. camera_optimized.cpp -o camera_optimized \
+    `pkg-config --cflags --libs opencv4` \
     -lrknnrt -lpthread
 ```
 
