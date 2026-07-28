@@ -1,0 +1,10 @@
+../model/quantization_samples_npz/sample_0.npz
+../model/quantization_samples_npz/sample_1.npz
+../model/quantization_samples_npz/sample_2.npz
+../model/quantization_samples_npz/sample_3.npz
+../model/quantization_samples_npz/sample_4.npz
+../model/quantization_samples_npz/sample_5.npz
+../model/quantization_samples_npz/sample_6.npz
+../model/quantization_samples_npz/sample_7.npz
+../model/quantization_samples_npz/sample_8.npz
+../model/quantization_samples_npz/sample_9.npz

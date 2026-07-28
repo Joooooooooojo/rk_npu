@@ -1,0 +1,9 @@
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/./rknn_zipformer_demo
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/./rknn_zipformer_demo_encoder_only
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/./model/test.wav
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/./model/vocab.txt
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/model/decoder-epoch-99-avg-1.rknn
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/model/encoder-epoch-99-avg-1.rknn
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/model/joiner-epoch-99-avg-1.rknn
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/lib/librknnrt.so
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_zipformer_demo/lib/librga.so

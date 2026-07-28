@@ -1,0 +1,47 @@
+# 模型文件（太大）
+*.rknn
+*.rkllm
+*.onnx
+*.safetensors
+*.pt
+tokenizer.json
+
+# 库文件
+*.so
+*.a
+lib/
+
+# 校准数据集
+calibration_dataset/
+
+# 截图和输出
+screenshots/
+detect_*.jpg
+screen_*.jpg
+*.png
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 临时文件
+*.tmp
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 部署目录
+deploy/
+
+# 二进制可执行文件
+rknn_zipformer_demo

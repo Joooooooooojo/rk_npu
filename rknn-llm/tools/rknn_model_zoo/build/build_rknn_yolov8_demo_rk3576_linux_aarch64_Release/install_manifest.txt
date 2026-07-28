@@ -1,0 +1,6 @@
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_yolov8_demo/./rknn_yolov8_demo_zero_copy
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_yolov8_demo/./rknn_yolov8_demo
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_yolov8_demo/model/bus.jpg
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_yolov8_demo/model/coco_80_labels_list.txt
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_yolov8_demo/lib/librknnrt.so
+/home/medeli/RK-AI/rknn-llm/tools/rknn_model_zoo/install/rk3576_linux_aarch64/rknn_yolov8_demo/lib/librga.so
