@@ -491,6 +491,207 @@ sh fix_freq_rk3576.sh
 
 ---
 
+## 第五部分：微调模型使用
+
+本部分说明如何部署和使用已转换好的**微调模型**（`qwen_z`），适用于已在 PC 端完成模型转换的场景。
+
+### 环境要求
+
+- RK3576 开发板
+- Debian / Ubuntu 系统
+- 至少 4GB RAM
+- 约 2.5GB 可用存储空间
+
+### PC 端准备
+
+已转换好的模型文件和部署工具位于以下路径：
+
+| 文件 | 路径 | 说明 |
+|------|------|------|
+| 微调模型（转换后） | `~/RK-AI/qwen_z/qwen_z_W8A8_RK3576.rkllm` | W8A8 量化后的微调模型 |
+| 推理 Demo | `~/RK-AI/projects/llm-qwen/1.5b/deploy/llm_demo` | C++ 推理可执行程序 |
+| 运行时库 | `~/RK-AI/projects/llm-qwen/1.5b/deploy/lib/librkllmrt.so` | RKLLM 运行时动态库 |
+| 频率固定脚本 | `~/RK-AI/projects/llm-qwen/1.5b/deploy/fix_freq_rk3576.sh` | 性能优化脚本 |
+
+### 方式一：C++ llm_demo 命令行推理
+
+#### 步骤 1：传输文件到开发板
+
+```bash
+# 在 PC 端执行，创建目录并传输文件
+ssh root@<开发板IP> "mkdir -p /root/qwen_z"
+
+scp ~/RK-AI/qwen_z/qwen_z_W8A8_RK3576.rkllm \
+    ~/RK-AI/projects/llm-qwen/1.5b/deploy/llm_demo \
+    ~/RK-AI/projects/llm-qwen/1.5b/deploy/lib/librkllmrt.so \
+    ~/RK-AI/projects/llm-qwen/1.5b/deploy/fix_freq_rk3576.sh \
+    root@<开发板IP>:/root/qwen_z/
+```
+
+#### 步骤 2：在开发板上运行
+
+```bash
+# SSH 登录开发板
+ssh root@<开发板IP>
+# 密码: rk3576
+
+cd /root/qwen_z
+
+# 设置库路径
+export LD_LIBRARY_PATH=./lib:$LD_LIBRARY_PATH
+
+# 固定频率（性能优化，推荐）
+sh fix_freq_rk3576.sh
+
+# 运行推理
+./llm_demo ./qwen_z_W8A8_RK3576.rkllm
+```
+
+**参数说明**：
+- 第二个参数：最大生成 token 数（默认 2048）
+- 第三个参数：最大上下文长度（默认 4096）
+
+```bash
+# 示例：最大生成 1024 tokens，上下文 4096
+./llm_demo ./qwen_z_W8A8_RK3576.rkllm 1024 4096
+```
+
+启动后即可输入问题与微调模型进行对话，输入 `exit` 退出。
+
+### 方式二：RKLLM-Server（HTTP API）
+
+提供 OpenAI 兼容的 HTTP API，适合集成到应用程序中。
+
+#### 架构说明
+
+```
+PC端 (Python/任意HTTP客户端)
+    │
+    │  HTTP POST /v1/chat/completions
+    ▼
+RK3576 开发板 (Flask Server :8080)
+    │
+    │  ctypes 调用 librkllmrt.so
+    ▼
+RKLLM 模型推理 (NPU加速)
+```
+
+#### 步骤 1：传输文件到开发板
+
+```bash
+# 在 PC 端执行
+ssh root@<开发板IP> "mkdir -p /root/qwen_z"
+
+# 传输模型文件、运行时库和频率固定脚本
+scp ~/RK-AI/qwen_z/qwen_z_W8A8_RK3576.rkllm \
+    ~/RK-AI/projects/llm-qwen/1.5b/deploy/lib/librkllmrt.so \
+    ~/RK-AI/projects/llm-qwen/1.5b/deploy/fix_freq_rk3576.sh \
+    root@<开发板IP>:/root/qwen_z/
+
+# 传输 Flask 服务端脚本
+scp ~/RK-AI/rknn-llm/examples/rkllm_server_demo/rkllm_server/flask_server.py \
+    root@<开发板IP>:/root/qwen_z/
+```
+
+#### 步骤 2：在开发板上安装依赖并启动服务
+
+```bash
+# SSH 登录开发板
+ssh root@<开发板IP>
+
+cd /root/qwen_z
+
+# 安装 Flask 依赖
+apt update && apt install python3-pip -y
+pip3 install flask Werkzeug requests -i https://pypi.tuna.tsinghua.edu.cn/simple --break-system-packages
+
+# 启动 RKLLM-Server
+python3 flask_server.py \
+    --rkllm_model_path /root/qwen_z/qwen_z_W8A8_RK3576.rkllm \
+    --target_platform rk3576
+```
+
+服务启动后，Flask 服务会在 `0.0.0.0:8080` 监听，并自动执行频率固定。
+
+#### 步骤 3：PC 端调用 API
+
+服务端启动后，PC 端可通过标准的 OpenAI API 格式调用：
+
+**非流式请求**：
+
+```bash
+curl http://<开发板IP>:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen_z",
+    "messages": [
+      {"role": "system", "content": "You are Qwen, created by Alibaba Cloud. You are a helpful assistant."},
+      {"role": "user", "content": "你好，请介绍一下你自己"}
+    ],
+    "temperature": 0.7,
+    "max_tokens": 1024
+  }'
+```
+
+**流式请求**：
+
+```bash
+curl http://<开发板IP>:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen_z",
+    "messages": [
+      {"role": "user", "content": "用Python写一个快速排序"}
+    ],
+    "stream": true
+  }'
+```
+
+**Python 调用示例**：
+
+```python
+import requests
+
+response = requests.post(
+    "http://<开发板IP>:8080/v1/chat/completions",
+    json={
+        "model": "qwen_z",
+        "messages": [
+            {"role": "system", "content": "You are Qwen, created by Alibaba Cloud. You are a helpful assistant."},
+            {"role": "user", "content": "请用Python写一个快速排序算法"}
+        ],
+        "temperature": 0.7,
+        "max_tokens": 2048,
+        "stream": True
+    },
+    stream=True
+)
+
+for line in response.iter_lines():
+    if line:
+        line = line.decode('utf-8')
+        if line.startswith("data: ") and line != "data: [DONE]":
+            import json
+            chunk = json.loads(line[6:])
+            if chunk["choices"][0]["delta"].get("content"):
+                print(chunk["choices"][0]["delta"]["content"], end="", flush=True)
+```
+
+#### API 参数说明
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `model` | string | - | 模型名称（任意值） |
+| `messages` | array | - | 对话消息列表 |
+| `stream` | bool | false | 是否启用流式输出 |
+| `temperature` | float | 0.8 | 采样温度 |
+| `top_p` | float | 0.9 | 核采样概率 |
+| `top_k` | int | 1 | 采样候选数量 |
+| `max_tokens` | int | 4096 | 最大生成 token 数 |
+| `repeat_penalty` | float | 1.1 | 重复惩罚系数 |
+
+---
+
 ## 附录
 
 ### A. 相关文件路径
@@ -501,15 +702,22 @@ sh fix_freq_rk3576.sh
 | 校准数据生成脚本 | `examples/export/generate_data_quant.py` |
 | 推理 Demo 源码 | `examples/rkllm_api_demo/deploy/src/` |
 | 频率固定脚本 | `scripts/fix_freq_rk3576.sh` |
+| 微调模型文件 | `~/RK-AI/qwen_z/` |
+| 微调模型（转换后） | `~/RK-AI/qwen_z/qwen_z_W8A8_RK3576.rkllm` |
+| 微调模型转换脚本 | `~/RK-AI/qwen_z/convert_to_rkllm.py` |
+| 部署文件目录 | `~/RK-AI/projects/llm-qwen/1.5b/deploy/` |
+| Flask Server 脚本 | `examples/rkllm_server_demo/rkllm_server/flask_server.py` |
 
 ### B. 参考链接
 
 - [rknn-llm GitHub 仓库](https://github.com/airockchip/rknn-llm)
 - [Qwen2.5-1.5B-Instruct 模型主页](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
 - [RKLLM 官方文档](https://github.com/airockchip/rknn-llm/tree/master/doc)
+- [qwen_z 微调模型转换手册](./qwen_z微调模型转换手册.md)
 
 ---
 
-**文档版本**: v1.0  
+**文档版本**: v1.1  
 **创建日期**: 2026-07-09  
+**更新日期**: 2026-07-29  
 **适用版本**: RKLLM-Toolkit v1.3.0+
